@@ -4,7 +4,6 @@ import argparse
 import sys
 import numpy as np
 from mlpkit.core import pred, calc, traj, zmat, fdf, sample,calcdata,gp,fixbroken,add,addall,supercell,update,info,fingerprint,lib,ffield,molinfo,critical
-from mlpkit.md2pdf import md2pdf
 from mlpkit.deb_bo import dbo
 
 COMMANDS = {
@@ -27,7 +26,6 @@ COMMANDS = {
     "ffield": (ffield, "Convert ffield.json to ReaxFF ffield"),
     "molinfo": (molinfo, "Print molecule atom indices for LAMMPS/COLVARS"),
     "critical": (critical, "Extract critical frames from MD: multi-signal scoring"),
-    "md2pdf": (md2pdf, "Convert Markdown to PDF"),
     "dbo": (dbo, "Plot bond order between two atoms from trajectory"),
     "gmd": (None, "GULP Molecular Dynamics: NVT, optimization, trajectory, plotting"),
     "lmd": (None, "LAMMPS Molecular Dynamics: NVT, NPT, opt, MSST, trajectory, plotting"),
@@ -205,11 +203,6 @@ def main():
                            help="Path to ffield.json for bond cutoffs (optional)")
     p_molinfo.add_argument("--quiet", action="store_true", default=False,
                            help="Suppress verbose output (print only atom indices)")
-
-    # -- md2pdf --
-    p_md2pdf = sub.add_parser("md2pdf", help=COMMANDS["md2pdf"][1])
-    p_md2pdf.add_argument("--i", dest="input", required=True,
-                          help="Input file (with or without .md extension)")
 
     # -- critical --
     p_critical = sub.add_parser("critical", help=COMMANDS["critical"][1])
@@ -398,8 +391,6 @@ def main():
     elif args.command == "molinfo":
         cmd_func(gen=args.gen, i=args.i, jsonfile=args.jsonfile,
                  verbose=not args.quiet)
-    elif args.command == "md2pdf":
-        cmd_func(input=args.input)
     elif args.command == "dbo":
         cmd_func(traj=args.traj, i=args.i, j=args.j, delta=args.delta)
     elif args.command == "critical":

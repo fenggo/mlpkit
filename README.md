@@ -36,7 +36,6 @@ pip install .
 | `lib` | 将 ffield.json 转换为 reaxff_nn.lib |
 | `ffield` | 将 ffield.json 转换为 ReaxFF ffield |
 | `molinfo` | 打印分子原子索引（LAMMPS/COLVARS 用） |
-| `md2pdf` | 将 Markdown 转换为 PDF |
 | `dbo` | 绘制轨迹中两原子间键级变化 |
 | `gmd` | GULP 分子动力学：NVT、优化、轨迹转换、绘图 |
 | `lmd` | LAMMPS 分子动力学：NVT、NPT、优化、MSST、轨迹转换、绘图 |
