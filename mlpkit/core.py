@@ -1172,12 +1172,19 @@ def sample(ind="", t=None, s=None, e=None, i=1, o=None, f=""):
     out = o or "samples.traj"
     traj_w = TrajectoryWriter(out, mode="w")
 
+    def _with_energy(atoms):
+        """Attach a zero-energy calculator when energy is unavailable."""
+        calc = atoms.calc
+        if calc is None or "energy" not in getattr(calc, "results", {}):
+            atoms.calc = SinglePointCalculator(atoms, energy=0.0)
+        return atoms
+
     # ── Mode 1: explicit frames ──
     if f:
         images = Trajectory(t or "md.traj")
         frames = [int(x) for x in f.split()]
         for fi in frames:
-            traj_w.write(atoms=images[fi])
+            traj_w.write(atoms=_with_energy(images[fi]))
         traj_w.close()
         return
 
@@ -1187,12 +1194,11 @@ def sample(ind="", t=None, s=None, e=None, i=1, o=None, f=""):
         if t is not None:
             images = Trajectory(t)
             for fi in ids:
-                traj_w.write(atoms=images[fi])
+                traj_w.write(atoms=_with_energy(images[fi]))
         else:
             for fi in ids:
                 atoms = read(f"{fi}/POSCAR.{fi}_opt")
-                atoms.calc = SinglePointCalculator(atoms, energy=0.0)
-                traj_w.write(atoms=atoms)
+                traj_w.write(atoms=_with_energy(atoms))
         traj_w.close()
         return
 
@@ -1202,7 +1208,7 @@ def sample(ind="", t=None, s=None, e=None, i=1, o=None, f=""):
         end = e + 1 if e is not None else len(images)
         for fi in range(s, end):
             if fi % i == 0:
-                traj_w.write(atoms=images[fi])
+                traj_w.write(atoms=_with_energy(images[fi]))
         traj_w.close()
         return
 
