@@ -41,6 +41,7 @@ pip install .
 | `lmd` | LAMMPS 分子动力学：NVT、NPT、优化、MSST、轨迹转换、绘图 |
 | `mtp` | 将 ASE 轨迹转换为 MTP .cfg 训练格式 |
 | `gap` | 将 ASE 轨迹转换为 GAP extended XYZ 训练格式 |
+| `mace` | 将 ASE 轨迹转换为 MACE extended XYZ 训练格式 |
 | `active` | 分块式主动学习循环：chunked MD → critical → DFT → 训练 |
 
 ---
@@ -751,7 +752,55 @@ mlpkit gap --t="md" --no-force
 
 ---
 
-## 18. `active` — 分块式主动学习
+## 18. `mace` — MACE 训练数据
+
+将 ASE 轨迹文件（`.traj`）转换为 MACE 训练用的 extended XYZ 格式（字段为 MACE 默认关键字，可直接读入）。
+
+```bash
+mlpkit mace [--t PREFIXES] [--o OUTPUT] [--config-type TYPE]
+            [--energy-key KEY] [--forces-key KEY] [--stress-key KEY]
+            [--no-stress] [--skip-no-force] [--max-frames N]
+```
+
+### 参数
+
+| 参数 | 默认值 | 说明 |
+|------|--------|------|
+| `--t` | `""` | 轨迹名前缀（空格分隔）。空 = 当前目录所有 `.traj` |
+| `--o` | `train_mace.xyz` | 输出 `.xyz` 文件路径 |
+| `--config-type` | `auto` | config_type 来源：`auto`（从文件名提取）、`traj`（完整文件名）、自定义字符串 |
+| `--energy-key` | `REF_energy` | 能量关键字（MACE 默认值） |
+| `--forces-key` | `REF_forces` | 力关键字（MACE 默认值） |
+| `--stress-key` | `REF_stress` | 应力关键字（MACE 默认值） |
+| `--no-stress` | `False` | 不写入应力 |
+| `--skip-no-force` | `False` | 跳过没有力数据的帧 |
+| `--max-frames` | `0` | 每个轨迹最多转换帧数，0 = 全部 |
+
+### 输出格式
+
+MACE extended XYZ：
+- 第 1 行：原子数 N
+- 第 2 行：`Lattice="…" Properties=species:S:1:pos:R:3:REF_forces:R:3 REF_energy=… config_type=… pbc="…"`，若帧中含应力则附带 `REF_stress="…"`
+- 后续 N 行：`element x y z fx fy fz`
+- 关键字与 `mace/tools/default_keys.py` 一致，无需在训练命令中额外指定 `--energy_key/--forces_key`
+
+### 使用示例
+
+```bash
+mlpkit mace --t="cf11 bt22 btna"
+
+mlpkit mace --t="md" --o=mace_data.xyz --config-type=md_run
+
+mlpkit mace --t="md" --no-stress --max-frames=100
+```
+
+### 输出
+
+- `train_mace.xyz`（或通过 `--o` 指定）— 可直接用于 `mace_run_train --train_file=train_mace.xyz …`
+
+---
+
+## 19. `active` — 分块式主动学习
 
 针对分子晶体体系的 ReaxFF-nn 力场主动学习循环。每一轮：分块 MD → `mlpkit.critical()` 判断失稳 → siesta DFT 打标签 → 训练 → 力场同步 → 回滚重启。
 

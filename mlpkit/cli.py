@@ -31,6 +31,7 @@ COMMANDS = {
     "lmd": (None, "LAMMPS Molecular Dynamics: NVT, NPT, opt, MSST, trajectory, plotting"),
     "mtp": (None, "Convert ASE trajectories to MTP .cfg training format"),
     "gap": (None, "Convert ASE trajectories to GAP extended XYZ training format"),
+    "mace": (None, "Convert ASE trajectories to MACE extended XYZ training format"),
     "active": (None, "Chunked active learning loop: chunked MD → critical → DFT → training"),
 }
 
@@ -306,6 +307,20 @@ def main():
     p_gap.add_argument("--skip-no-force", action="store_true", help="Skip frames with no force data")
     p_gap.add_argument("--no-force", action="store_true", help="Omit force data")
 
+    # -- mace --
+    p_mace = sub.add_parser("mace", help=COMMANDS["mace"][1])
+    p_mace.add_argument("--t", default="", help="Trajectory prefixes (space-separated). Empty = all .traj")
+    p_mace.add_argument("--o", default="train_mace.xyz", help="Output .xyz file (default: train_mace.xyz)")
+    p_mace.add_argument("--config-type", default="auto",
+                        help="config_type: auto, traj, or custom string (default: auto)")
+    p_mace.add_argument("--energy-key", default="REF_energy", help="Energy key (default: REF_energy)")
+    p_mace.add_argument("--forces-key", default="REF_forces", help="Forces key (default: REF_forces)")
+    p_mace.add_argument("--stress-key", default="REF_stress", help="Stress key (default: REF_stress)")
+    p_mace.add_argument("--no-stress", action="store_true", help="Omit stress data")
+    p_mace.add_argument("--skip-no-force", action="store_true", help="Skip frames with no force data")
+    p_mace.add_argument("--max-frames", type=int, default=0,
+                        help="Max frames per trajectory, 0 = all (default: 0)")
+
     # -- active --
     p_active = sub.add_parser("active", help=COMMANDS["active"][1])
     p_active.add_argument("--label", default="ct4", help="Training label (default: ct4)")
@@ -411,6 +426,12 @@ def main():
         from mlpkit.gap import gap_convert
         gap_convert(ts=args.t, output=args.o, config_type=args.config_type,
                     skip_no_force=args.skip_no_force, no_force=args.no_force)
+    elif args.command == "mace":
+        from mlpkit.mace import mace_convert
+        mace_convert(ts=args.t, output=args.o, config_type=args.config_type,
+                     energy_key=args.energy_key, forces_key=args.forces_key,
+                     stress_key=args.stress_key, no_stress=args.no_stress,
+                     skip_no_force=args.skip_no_force, max_frames=args.max_frames)
     elif args.command == "active":
         from mlpkit.active_learning import active
         active(label=args.label, ncpu=args.ncpu, iters=args.iters,
