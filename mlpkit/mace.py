@@ -43,7 +43,7 @@ def _to_mace_atoms(atoms, config_type, energy_key, forces_key, stress_key,
 def mace_convert(ts='', output='train_mace.xyz', config_type='auto',
                  energy_key='REF_energy', forces_key='REF_forces',
                  stress_key='REF_stress', no_stress=False,
-                 skip_no_force=False, max_frames=0):
+                 skip_no_force=False, skip_no_stress=False, max_frames=0):
     """Convert ASE .traj files to MACE extended XYZ training format.
 
     Args:
@@ -55,6 +55,7 @@ def mace_convert(ts='', output='train_mace.xyz', config_type='auto',
         stress_key: stress key (default: REF_stress, MACE default)
         no_stress: omit stress data even if present
         skip_no_force: skip frames with no force data
+        skip_no_stress: skip frames with no stress data
         max_frames: max frames per trajectory, 0 = all
     """
     cdir = os.getcwd()
@@ -83,6 +84,7 @@ def mace_convert(ts='', output='train_mace.xyz', config_type='auto',
     print(f"Output: {output}\n")
 
     total_frames = 0
+    total_stress = 0
     skipped = 0
     batch = []
 
@@ -91,6 +93,7 @@ def mace_convert(ts='', output='train_mace.xyz', config_type='auto',
     for traj_name in trajs:
         images = Trajectory(traj_name)
         n_frames = 0
+        n_stress = 0
         n_skip = 0
 
         if config_type == 'auto':
@@ -122,22 +125,29 @@ def mace_convert(ts='', output='train_mace.xyz', config_type='auto',
                 n_skip += 1
                 continue
 
+            if skip_no_stress and stress_key not in mace_atoms.info:
+                n_skip += 1
+                continue
+
             batch.append(mace_atoms)
             n_frames += 1
             total_frames += 1
+            if stress_key in mace_atoms.info:
+                n_stress += 1
+                total_stress += 1
 
             if len(batch) >= BATCH_SIZE:
                 write(output, batch, format='extxyz', append=True)
                 batch.clear()
 
         skipped += n_skip
-        print(f"  {traj_name}: {n_frames} frames" +
+        print(f"  {traj_name}: {n_frames} frames ({n_stress} with stress)" +
               (f" (skipped {n_skip})" if n_skip else ""))
 
     if batch:
         write(output, batch, format='extxyz', append=True)
 
-    print(f"\n✓  Written {total_frames} frames to {output}")
+    print(f"\n✓  Written {total_frames} frames to {output} ({total_stress} with stress)")
     if skipped:
         print(f"   Skipped {skipped} frames")
     print(f"\nNext: mace_run_train --train_file={output} ...")

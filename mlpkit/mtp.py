@@ -7,7 +7,7 @@ from ase.io.trajectory import Trajectory
 _ATOM_TYPE = {'C': 0, 'O': 1, 'N': 2, 'H': 3}
 
 
-def _write_cfg(natom, elem, cell, position, force, energy, cfg):
+def _write_cfg(natom, elem, cell, position, force, energy, stress, volume, cfg):
     print('BEGIN_CFG', file=cfg)
     print(' Size', file=cfg)
     print('  {:d}'.format(natom), file=cfg)
@@ -22,6 +22,12 @@ def _write_cfg(natom, elem, cell, position, force, energy, cfg):
             force[i][0], force[i][1], force[i][2]), file=cfg)
     print(' Energy', file=cfg)
     print('  {:f}'.format(energy), file=cfg)
+    # MLIP cfg 中的应力是广量 PlusStress（单位 eV），等于应力密度（eV/Ang**3）乘以体积；
+    # 分量顺序 xx yy zz yz xz xy，与 ASE get_stress() 一致。
+    if stress is not None:
+        plus_stress = np.asarray(stress, dtype=float) * volume
+        print(' PlusStress: xx yy zz yz xz xy', file=cfg)
+        print('  {:f} {:f} {:f} {:f} {:f} {:f}'.format(*plus_stress), file=cfg)
     print('END_CFG', file=cfg)
     print('', file=cfg)
 
@@ -48,6 +54,8 @@ def mtp_convert(ts='md', output='train.cfg'):
         return
 
     cfg = open(output, 'w')
+    n_frame = 0
+    n_no_stress = 0
     for traj_name in trajs:
         print(f'  processing {traj_name} ...')
         images = Trajectory(traj_name)
@@ -58,6 +66,14 @@ def mtp_convert(ts='md', output='train.cfg'):
             position = atoms.get_positions()
             elem = atoms.get_chemical_symbols()
             cell = atoms.get_cell()
-            _write_cfg(natom, elem, cell, position, force, energy, cfg)
+            try:
+                stress = atoms.get_stress()   # eV/Ang**3, Voigt: xx yy zz yz xz xy
+            except Exception:
+                stress = None
+                n_no_stress += 1
+            _write_cfg(natom, elem, cell, position, force, energy,
+                       stress, atoms.get_volume(), cfg)
+            n_frame += 1
     cfg.close()
-    print(f'✓  Written to {output} ({len(trajs)} trajectory files)')
+    print(f'✓  Written to {output} ({len(trajs)} trajectory files, {n_frame} frames, '
+          f'{n_frame - n_no_stress} with stress)')
